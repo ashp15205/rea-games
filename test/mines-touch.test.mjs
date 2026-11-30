@@ -100,23 +100,28 @@ for (const [name, read] of Object.entries(pages)) {
     assert.equal(page.flags(), "0");
   });
 
-  test(`${name}: keyboard navigation reveals and flags the focused tile`, () => {
+  test(`${name}: keyboard navigation reveals and flags a known hidden tile`, () => {
     const page = openPage(read());
     const board = page.el("board");
     board.listeners.focus();
-    const key = (key) => {
-      const event = { key, preventDefault() { this.prevented = true; } };
+    const key = (key, options = {}) => {
+      const event = { key, ...options, preventDefault() { this.prevented = true; } };
       board.listeners.keydown(event);
       return event;
     };
     assert.match(page.el("live").textContent, /Row 1, column 1/);
-    key("ArrowRight");
-    assert.match(page.el("live").textContent, /Row 1, column 2/);
+    for (let row = 0; row < page.hidden[1]; row++) key("ArrowDown");
+    for (let column = 0; column < page.hidden[0]; column++) key("ArrowRight");
+    assert.match(page.el("live").textContent, new RegExp(`Row ${page.hidden[1] + 1}, column ${page.hidden[0] + 1}`));
+    page.tick();
+    assert.match(page.el("live").textContent, /hidden/);
     key("f");
     assert.equal(page.flags(), "1");
     key("f");
     assert.equal(page.flags(), "0");
     key("Enter");
+    assert.equal(page.flags(), "0");
+    assert.equal(key("f", { ctrlKey: true }).prevented, undefined);
     assert.equal(page.flags(), "0");
   });
 }

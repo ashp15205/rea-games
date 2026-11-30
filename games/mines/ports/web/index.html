@@ -211,7 +211,7 @@ import { COLS, ROWS, createState, step, snapshot } from "./mines.mjs";
     const hudTime = document.getElementById("hud-time");
     const statusText = document.getElementById("status-text");
     const set = (id, v) => { const el = document.getElementById(id), s = String(v); if (el.textContent !== s) el.textContent = s; };
-    let cursorX = 0, cursorY = 0, boardFocused = false, lastAnnouncement = "";
+    let cursorX = 0, cursorY = 0, boardFocused = false, liveMessage = "";
 
     canvas.width = COLS * CELL;
     canvas.height = ROWS * CELL;
@@ -273,7 +273,7 @@ import { COLS, ROWS, createState, step, snapshot } from "./mines.mjs";
       statusText.textContent = snap.status;
       statusText.classList.toggle("won", snap.status === "You won! :D");
       statusText.classList.toggle("lost", snap.status === "Game over :(");
-      set("live", snap.status + ", " + snap.totalFlags + " flags");
+      if (!boardFocused || snap.gameover) announce(snap.status + ", " + snap.totalFlags + " flags");
 
       if (onStart) return;
 
@@ -319,20 +319,25 @@ import { COLS, ROWS, createState, step, snapshot } from "./mines.mjs";
         ctx.strokeStyle = "#ffffff";
         ctx.lineWidth = 3;
         ctx.strokeRect(cursorX * CELL + 2, cursorY * CELL + 2, CELL - 4, CELL - 4);
-        announceCursor();
+        if (!snap.gameover) announceCursor();
       }
+    }
+
+    function announce(message) {
+      if (message !== liveMessage) { liveMessage = message; set("live", message); }
     }
 
     function announceCursor() {
       const snap = snapshot(state);
       const value = snap.revealed[cursorY][cursorX] === "1" ? snap.mines[cursorY][cursorX] === "0" ? "empty" : snap.mines[cursorY][cursorX] : snap.flags[cursorY][cursorX] === "F" ? "flagged" : "hidden";
       const message = `Row ${cursorY + 1}, column ${cursorX + 1}, ${value}`;
-      if (message !== lastAnnouncement) { lastAnnouncement = message; set("live", message); }
+      announce(message);
     }
 
     canvas.addEventListener("focus", () => { boardFocused = true; render(); announceCursor(); });
     canvas.addEventListener("blur", () => { boardFocused = false; render(); });
     canvas.addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
       if (moves[e.key]) {
         const [dx, dy] = moves[e.key];
