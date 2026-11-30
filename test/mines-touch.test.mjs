@@ -99,4 +99,24 @@ for (const [name, read] of Object.entries(pages)) {
     page.click(...page.hidden);
     assert.equal(page.flags(), "0");
   });
+
+  test(`${name}: keyboard navigation reveals and flags the focused tile`, () => {
+    const page = openPage(read());
+    const board = page.el("board");
+    board.listeners.focus();
+    const key = (key) => {
+      const event = { key, preventDefault() { this.prevented = true; } };
+      board.listeners.keydown(event);
+      return event;
+    };
+    assert.match(page.el("live").textContent, /Row 1, column 1/);
+    key("ArrowRight");
+    assert.match(page.el("live").textContent, /Row 1, column 2/);
+    key("f");
+    assert.equal(page.flags(), "1");
+    key("f");
+    assert.equal(page.flags(), "0");
+    key("Enter");
+    assert.equal(page.flags(), "0");
+  });
 }

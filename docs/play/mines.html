@@ -167,7 +167,7 @@
 
     <div id="start-screen" class="start-screen">
       <h2>Choose Difficulty</h2>
-      <p>Left-click to reveal a tile. Right-click a hidden tile to place or remove a flag. Right-click a revealed number to chord its neighbors. Flag every mine to win. On a touch screen, use the Flag button to place or remove flags.</p>
+      <p>Left-click to reveal a tile. Right-click a hidden tile to place or remove a flag. Right-click a revealed number to chord its neighbors. Flag every mine to win. On a touch screen, use the Flag button to place or remove flags. Keyboard: focus the board, use arrow keys to move, Enter or Space to reveal, and F to flag or chord.</p>
       <div class="diff-row">
         <button class="primary" data-diff="easy">Easy</button>
         <button class="primary" data-diff="medium">Medium</button>
@@ -175,7 +175,7 @@
       </div>
     </div>
 
-    <canvas id="board" width="780" height="520" class="hidden" role="img" aria-label="Mines board"></canvas>
+    <canvas id="board" width="780" height="520" class="hidden" role="img" aria-label="Mines board" tabindex="0"></canvas>
 
     <p id="live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
     <div class="status-bar">
@@ -441,6 +441,7 @@ const { COLS, ROWS, createState, step, snapshot } = __mod0;
     const hudTime = document.getElementById("hud-time");
     const statusText = document.getElementById("status-text");
     const set = (id, v) => { const el = document.getElementById(id), s = String(v); if (el.textContent !== s) el.textContent = s; };
+    let cursorX = 0, cursorY = 0, boardFocused = false, lastAnnouncement = "";
 
     canvas.width = COLS * CELL;
     canvas.height = ROWS * CELL;
@@ -544,7 +545,37 @@ const { COLS, ROWS, createState, step, snapshot } = __mod0;
           }
         }
       }
+      if (boardFocused) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cursorX * CELL + 2, cursorY * CELL + 2, CELL - 4, CELL - 4);
+        announceCursor();
+      }
     }
+
+    function announceCursor() {
+      const snap = snapshot(state);
+      const value = snap.revealed[cursorY][cursorX] === "1" ? snap.mines[cursorY][cursorX] === "0" ? "empty" : snap.mines[cursorY][cursorX] : snap.flags[cursorY][cursorX] === "F" ? "flagged" : "hidden";
+      const message = `Row ${cursorY + 1}, column ${cursorX + 1}, ${value}`;
+      if (message !== lastAnnouncement) { lastAnnouncement = message; set("live", message); }
+    }
+
+    canvas.addEventListener("focus", () => { boardFocused = true; render(); announceCursor(); });
+    canvas.addEventListener("blur", () => { boardFocused = false; render(); });
+    canvas.addEventListener("keydown", (e) => {
+      const moves = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+      if (moves[e.key]) {
+        const [dx, dy] = moves[e.key];
+        const nextX = Math.max(0, Math.min(COLS - 1, cursorX + dx));
+        const nextY = Math.max(0, Math.min(ROWS - 1, cursorY + dy));
+        if (nextX !== cursorX || nextY !== cursorY) { cursorX = nextX; cursorY = nextY; render(); announceCursor(); }
+        e.preventDefault(); return;
+      }
+      const button = e.key.toLowerCase() === "f" ? "right" : e.key === "Enter" || e.key === " " ? "left" : null;
+      if (!button) return;
+      step(state, { dt: 0, action: { type: "click", button, x: cursorX, y: cursorY } }, Math.random);
+      render(); announceCursor(); e.preventDefault();
+    });
 
     document.querySelectorAll("[data-diff]").forEach((btn) => {
       btn.addEventListener("click", () => {
